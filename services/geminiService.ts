@@ -1,33 +1,33 @@
 import { UserInput, LifeDestinyResult, Gender } from "../types";
 import { BAZI_SYSTEM_INSTRUCTION } from "../constants";
 
-// TODO: 请将您的 OpenAI 格式密钥填入此处
-const API_KEY = "sk-UnpzkQCEqt3xRSs0FjzxkYKt8SULkjHTGviSoXsHtm0YHtTx"; 
-const API_BASE_URL = "https://max.openai365.top/v1";
+// --- 修改点 1: 替换为 Gemini 的配置 ---
+// 注意：Gemini 的 API Key 通常直接放在 URL 参数中，而不是 Header
+const API_KEY = "AIzaSyCHNzhbUSwvBjVeE6mqmBK3VMe0t3W9LYI"; 
+const MODEL_NAME = "gemini-3-pro"; // 或者 "gemini-1.5-flash"
+const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${API_KEY}`;
 
-// Helper to determine stem polarity
+// Helper to determine stem polarity (保持不变)
 const getStemPolarity = (pillar: string): 'YANG' | 'YIN' => {
-  if (!pillar) return 'YANG'; // default
+  if (!pillar) return 'YANG';
   const firstChar = pillar.trim().charAt(0);
   const yangStems = ['甲', '丙', '戊', '庚', '壬'];
   const yinStems = ['乙', '丁', '己', '辛', '癸'];
   
   if (yangStems.includes(firstChar)) return 'YANG';
   if (yinStems.includes(firstChar)) return 'YIN';
-  return 'YANG'; // fallback
+  return 'YANG';
 };
 
 export const generateLifeAnalysis = async (input: UserInput): Promise<LifeDestinyResult> => {
   
-  // 简单检查 Key 是否已替换
-  if (!API_KEY || API_KEY.includes("YOUR_API_KEY_HERE")) {
-    console.warn("警告: API Key 尚未设置，请在 services/geminiService.ts 中填入密钥。");
+  if (!API_KEY || API_KEY.includes("你的_GEMINI_API_KEY")) {
+    console.warn("警告: API Key 尚未设置。");
   }
 
   const genderStr = input.gender === Gender.MALE ? '男 (乾造)' : '女 (坤造)';
   const startAgeInt = parseInt(input.startAge) || 1;
   
-  // Calculate Da Yun Direction accurately
   const yearStemPolarity = getStemPolarity(input.yearPillar);
   let isForward = false;
 
@@ -38,7 +38,6 @@ export const generateLifeAnalysis = async (input: UserInput): Promise<LifeDestin
   }
 
   const daYunDirectionStr = isForward ? '顺行 (Forward)' : '逆行 (Backward)';
-  
   const directionExample = isForward 
     ? "例如：第一步是【戊申】，第二步则是【己酉】（顺排）" 
     : "例如：第一步是【戊申】，第二步则是【丁未】（逆排）";
@@ -63,65 +62,68 @@ export const generateLifeAnalysis = async (input: UserInput): Promise<LifeDestin
     3. **排序方向**：${daYunDirectionStr}。
     
     【必须执行的算法 - 大运序列生成】
-    请严格按照以下步骤生成数据：
-    
     1. **锁定第一步**：确认【${input.firstDaYun}】为第一步大运。
     2. **计算序列**：根据六十甲子顺序和方向（${daYunDirectionStr}），推算出接下来的 9 步大运。
        ${directionExample}
     3. **填充 JSON**：
        - Age 1 到 ${startAgeInt - 1}: daYun = "童限"
        - Age ${startAgeInt} 到 ${startAgeInt + 9}: daYun = [第1步大运: ${input.firstDaYun}]
-       - Age ${startAgeInt + 10} 到 ${startAgeInt + 19}: daYun = [第2步大运]
-       - Age ${startAgeInt + 20} 到 ${startAgeInt + 29}: daYun = [第3步大运]
        - ...以此类推直到 100 岁。
-    
-    【特别警告】
-    - **daYun 字段**：必须填大运干支（10年一变），**绝对不要**填流年干支。
-    - **ganZhi 字段**：填入该年份的**流年干支**（每年一变，例如 2024=甲辰，2025=乙巳）。
     
     任务：
     1. 确认格局与喜忌。
-    2. 生成 **1-100 岁 (虚岁)** 的人生流年K线数据。
-    3. 在 \`reason\` 字段中提供流年详批。
+    2. 生成 1-100 岁的人生流年K线数据。
+    3. 在 reason 字段中提供流年详批。
     4. 生成带评分的命理分析报告。
     
     请严格按照系统指令生成 JSON 数据。
   `;
 
   try {
-    const response = await fetch(`${API_BASE_URL}/chat/completions`, {
+    // --- 修改点 2: 调整为 Gemini 的请求体格式 ---
+    const response = await fetch(API_URL, {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${API_KEY}`
+        'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        model: "[备用渠道A] gemini-3-pro-preview", // 
-        messages: [
-          { role: "system", content: BAZI_SYSTEM_INSTRUCTION },
-          { role: "user", content: userPrompt }
+        // Gemini 的系统提示词放在 system_instruction 中
+        system_instruction: {
+          parts: [{ text: BAZI_SYSTEM_INSTRUCTION }]
+        },
+        contents: [
+          {
+            role: "user",
+            parts: [{ text: userPrompt }]
+          }
         ],
-        response_format: { type: "json_object" },
-        temperature: 0.7
+        generationConfig: {
+          // Gemini 强制要求 JSON 输出的配置方式
+          response_mime_type: "application/json",
+          temperature: 0.7,
+          max_output_tokens: 8192,
+        }
       })
     });
 
     if (!response.ok) {
       const errText = await response.text();
-      throw new Error(`API 请求失败: ${response.status} - ${errText}`);
+      throw new Error(`Gemini API 请求失败: ${response.status} - ${errText}`);
     }
 
     const jsonResult = await response.json();
-    const content = jsonResult.choices?.[0]?.message?.content;
+    
+    // --- 修改点 3: 提取 Gemini 的返回内容 ---
+    // Gemini 的结构是 candidates[0].content.parts[0].text
+    const content = jsonResult.candidates?.[0]?.content?.parts?.[0]?.text;
 
     if (!content) {
-      throw new Error("模型未返回任何内容。");
+      throw new Error("Gemini 未返回任何内容。");
     }
 
     // 解析 JSON
     const data = JSON.parse(content);
 
-    // 简单校验数据完整性
     if (!data.chartPoints || !Array.isArray(data.chartPoints)) {
       throw new Error("模型返回的数据格式不正确（缺失 chartPoints）。");
     }
@@ -145,7 +147,7 @@ export const generateLifeAnalysis = async (input: UserInput): Promise<LifeDestin
       },
     };
   } catch (error) {
-    console.error("Gemini/OpenAI API Error:", error);
+    console.error("Gemini API Error:", error);
     throw error;
   }
 };
