@@ -4,7 +4,7 @@ import { BAZI_SYSTEM_INSTRUCTION } from "../constants";
 // --- 修改点 1: 替换为 Gemini 的配置 ---
 // 注意：Gemini 的 API Key 通常直接放在 URL 参数中，而不是 Header
 const API_KEY = "AIzaSyCHNzhbUSwvBjVeE6mqmBK3VMe0t3W9LYI"; 
-const MODEL_NAME = "gemini-3-pro"; // 或者 "gemini-1.5-flash"
+const MODEL_NAME = "gemini-1.5-pro"; // 或者 "gemini-1.5-flash"
 const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${API_KEY}`;
 
 // Helper to determine stem polarity (保持不变)
